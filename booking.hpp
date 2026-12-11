@@ -2,6 +2,7 @@
 
 #include "service_order.hpp"
 
+#include <memory>
 #include <vector>
 
 namespace hotel
@@ -22,7 +23,7 @@ namespace hotel
         int m_id;
         bool m_isluxuryroom;
         Status m_status;
-        std::vector<ServiceOrder*> m_orders;
+        std::vector<std::unique_ptr<ServiceOrder>> m_orders;
 
     public:
         Booking(int id, bool isluxuryroom);
@@ -35,7 +36,8 @@ namespace hotel
         bool FinishStay();
         bool Cancel();
 
-        bool AddService(const Service& service, int quantity);
+        bool AddService(
+            std::shared_ptr<const Service> service, int quantity);
 
         int CalculateServicesCost() const;
         void PrintInfo() const;

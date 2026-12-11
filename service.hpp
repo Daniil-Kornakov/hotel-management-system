@@ -1,5 +1,6 @@
 #pragma once
 
+#include <memory>
 #include <string>
 
 namespace hotel
@@ -32,10 +33,11 @@ namespace hotel
         ~Service();
 
         int CalculateCost(int quantity) const;
-        ServiceOrder* CreateOrder(int quantity) const;
+        static std::unique_ptr<ServiceOrder> CreateOrder(
+            std::shared_ptr<const Service> service, int quantity);
 
-        const std::string& GetName() const;
-        const std::string& GetUnit() const;
+        std::string GetName() const;
+        std::string GetUnit() const;
         int GetPrice() const;
         ServiceType GetType() const;
 

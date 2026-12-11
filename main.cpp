@@ -2,6 +2,9 @@
 #include "service.hpp"
 
 #include <iostream>
+#include <memory>
+#include <utility>
+#include <vector>
 #include <windows.h>
 
 int main()
@@ -9,14 +12,14 @@ int main()
     SetConsoleOutputCP(CP_UTF8);
     SetConsoleCP(CP_UTF8);
 
-    std::cout << "Лабораторная работа N 2\n";
+    std::cout << "Лабораторная работа N 3. Часть 2\n";
     std::cout << "Система управления гостиницей\n";
 
-    hotel::Service parking(
+    auto parking = std::make_shared<hotel::Service>(
         "Парковка", "сутки", 300,
         hotel::ServiceType::eParking);
 
-    hotel::Service breakfast(
+    auto breakfast = std::make_shared<hotel::Service>(
         "Завтрак", "порция", 500,
         hotel::ServiceType::eBreakfast);
 
@@ -29,8 +32,6 @@ int main()
 
         booking.StartStay();
         booking.AddService(parking, 3);
-
-        // Проверки правил: оба действия будут отклонены.
         booking.AddService(parking, 0);
         booking.AddService(breakfast, 1);
 
@@ -41,79 +42,138 @@ int main()
     std::cout << "\nБронирование и его заказ уничтожены."
         << "\nУслуга продолжает существовать:\n";
 
-    parking.PrintInfo();
+    parking->PrintInfo();
 
-    std::cout << "\nРабота по ссылке:\n";
+    std::cout << "\nЕдиноличное владение: unique_ptr\n";
 
-    hotel::Service& serviceRef = parking;
-    serviceRef.PrintInfo();
-
-    std::cout << "\nРабота по указателю:\n";
-
-    const hotel::Service* servicePtr = &parking;
-    servicePtr->PrintInfo();
-
-    std::cout << "\nДинамический объект:\n";
-
-    hotel::Service* laundry = new hotel::Service(
-        "Стирка", "вещь", 200,
-        hotel::ServiceType::eLaundry);
-
-    laundry->PrintInfo();
-
-    delete laundry;
-    laundry = nullptr;
-
-    std::cout << "\nДинамический массив объектов:\n";
-
-    hotel::Service* services = new hotel::Service[2]
     {
-        hotel::Service(
-            "Парковка", "сутки", 300,
-            hotel::ServiceType::eParking),
-
-        hotel::Service(
+        auto laundry = std::make_unique<hotel::Service>(
             "Стирка", "вещь", 200,
-            hotel::ServiceType::eLaundry)
-    };
+            hotel::ServiceType::eLaundry);
 
-    for (int i = 0; i < 2; ++i)
-    {
-        services[i].PrintInfo();
+        laundry->PrintInfo();
+
+        auto owner = std::move(laundry);
+
+        std::cout << "Исходный указатель пуст: "
+            << (laundry ? "нет" : "да") << '\n';
+
+        std::cout << "Новый владелец использует услугу:\n";
+        owner->PrintInfo();
+
+        std::cout << "Выходим из блока unique_ptr.\n";
     }
 
-    delete[] services;
-    services = nullptr;
+    std::cout << "\nСовместное владение: shared_ptr\n";
+
+    std::weak_ptr<const hotel::Service> observer;
+    std::unique_ptr<hotel::ServiceOrder> observedOrder;
+
+    {
+        auto service = std::make_shared<hotel::Service>(
+            "Стирка", "вещь", 200,
+            hotel::ServiceType::eLaundry);
+
+        observer = service;
+        observedOrder = hotel::Service::CreateOrder(service, 2);
+
+        std::cout << "Владельцев после создания: "
+            << service.use_count() << '\n';
+
+        {
+            auto secondOwner = service;
+
+            std::cout << "Владельцев после копирования: "
+                << service.use_count() << '\n';
+
+            secondOwner->PrintInfo();
+        }
+
+        std::cout << "Владельцев после уничтожения копии: "
+            << service.use_count() << '\n';
+
+        std::cout << "\nПроверка weak_ptr при живой услуге:\n";
+
+        if (auto locked = observer.lock())
+        {
+            std::cout << "Услуга доступна:\n";
+            locked->PrintInfo();
+        }
+        else
+        {
+            std::cout << "Услуга недоступна.\n";
+        }
+
+        std::cout << "Выходим из блока последнего владельца.\n";
+    }
+
+    std::cout << "\nПроверка weak_ptr после уничтожения услуги:\n";
+
+    if (auto locked = observer.lock())
+    {
+        locked->PrintInfo();
+    }
+    else
+    {
+        std::cout << "lock() вернул пустой указатель.\n";
+    }
+
+    if (observedOrder)
+    {
+        observedOrder->PrintInfo();
+    }
+
+    std::cout << "Освобождаем оставшийся заказ.\n";
+    observedOrder.reset();
+
+    std::cout << "\nДинамический массив объектов: vector\n";
+
+    {
+        auto services =
+            std::make_unique<std::vector<hotel::Service>>();
+
+        services->reserve(2);
+
+        services->emplace_back(
+            "Парковка", "сутки", 300,
+            hotel::ServiceType::eParking);
+
+        services->emplace_back(
+            "Стирка", "вещь", 200,
+            hotel::ServiceType::eLaundry);
+
+        for (std::size_t i = 0; i < services->size(); ++i)
+        {
+            (*services)[i].PrintInfo();
+        }
+
+        std::cout << "Выходим из блока массива объектов.\n";
+    }
 
     std::cout << "\nМассив динамических объектов:\n";
 
-    hotel::Service** servicePointers =
-        new hotel::Service * [2] {};
-
-    servicePointers[0] = new hotel::Service(
-        "Парковка", "сутки", 300,
-        hotel::ServiceType::eParking);
-
-    servicePointers[1] = new hotel::Service(
-        "Стирка", "вещь", 200,
-        hotel::ServiceType::eLaundry);
-
-    for (int i = 0; i < 2; ++i)
     {
-        servicePointers[i]->PrintInfo();
-    }
+        auto servicePointers =
+            std::make_unique<std::unique_ptr<hotel::Service>[]>(2);
 
-    for (int i = 0; i < 2; ++i)
-    {
-        delete servicePointers[i];
-        servicePointers[i] = nullptr;
-    }
+        servicePointers[0] = std::make_unique<hotel::Service>(
+            "Парковка", "сутки", 300,
+            hotel::ServiceType::eParking);
 
-    delete[] servicePointers;
-    servicePointers = nullptr;
+        servicePointers[1] = std::make_unique<hotel::Service>(
+            "Стирка", "вещь", 200,
+            hotel::ServiceType::eLaundry);
+
+        for (int i = 0; i < 2; ++i)
+        {
+            servicePointers[i]->PrintInfo();
+        }
+
+        std::cout << "Выходим из блока массива указателей.\n";
+    }
 
     std::cout << "\nКонец демонстрации."
-        << "\nУничтожаются оставшиеся локальные услуги:\n";
+        << "\nОсвобождаются оставшиеся услуги:\n";
 
     return 0;
 }
