@@ -2,6 +2,7 @@
 
 #include <iostream>
 #include <limits>
+#include <utility>
 
 namespace hotel
 {
@@ -17,12 +18,6 @@ namespace hotel
     Booking::~Booking()
     {
         std::cout << "Уничтожается бронирование N " << m_id << '\n';
-
-        for (ServiceOrder*& order : m_orders)
-        {
-            delete order;
-            order = nullptr;
-        }
     }
 
     bool Booking::StartStay()
@@ -31,6 +26,7 @@ namespace hotel
         {
             std::cout << "Ошибка: начать проживание можно только "
                 << "по подтверждённому бронированию.\n";
+
             return false;
         }
 
@@ -48,6 +44,7 @@ namespace hotel
         {
             std::cout << "Ошибка: завершить можно только "
                 << "начатое проживание.\n";
+
             return false;
         }
 
@@ -65,6 +62,7 @@ namespace hotel
         {
             std::cout << "Ошибка: отменить можно только "
                 << "подтверждённое бронирование.\n";
+
             return false;
         }
 
@@ -79,9 +77,9 @@ namespace hotel
     {
         int total = 0;
 
-        for (const ServiceOrder* order : m_orders)
+        for (std::size_t i = 0; i < m_orders.size(); ++i)
         {
-            total += order->CalculateCost();
+            total += m_orders[i]->CalculateCost();
         }
 
         return total;
@@ -92,8 +90,7 @@ namespace hotel
         std::cout << "\nБронирование N " << m_id << '\n';
 
         std::cout << "Категория номера: "
-            << (m_isluxuryroom ? "люкс" : "стандарт")
-            << '\n';
+            << (m_isluxuryroom ? "люкс" : "стандарт") << '\n';
 
         std::cout << "Состояние: ";
 
@@ -124,26 +121,34 @@ namespace hotel
         }
         else
         {
-            for (const ServiceOrder* order : m_orders)
+            for (std::size_t i = 0; i < m_orders.size(); ++i)
             {
-                order->PrintInfo();
+                m_orders[i]->PrintInfo();
             }
         }
 
         std::cout << "Общая стоимость услуг: "
-            << CalculateServicesCost()
-            << " руб.\n";
+            << CalculateServicesCost() << " руб.\n";
     }
 
-    bool Booking::AddService(const Service& service, int quantity)
+    bool Booking::AddService(
+        std::shared_ptr<const Service> service, int quantity)
     {
-        if (m_status != Status::eStaying)
+        if (!service)
         {
-            std::cout << "Ошибка: услуги можно добавлять только во время проживания.\n";
+            std::cout << "Ошибка: услуга не передана.\n";
             return false;
         }
 
-        const int cost = service.CalculateCost(quantity);
+        if (m_status != Status::eStaying)
+        {
+            std::cout << "Ошибка: услуги можно добавлять "
+                << "только во время проживания.\n";
+
+            return false;
+        }
+
+        const int cost = service->CalculateCost(quantity);
 
         if (cost < 0)
         {
@@ -151,9 +156,11 @@ namespace hotel
         }
 
         if (m_isluxuryroom &&
-            service.GetType() == ServiceType::eBreakfast)
+            service->GetType() == ServiceType::eBreakfast)
         {
-            std::cout << "Завтрак уже включён в стоимость люкса. Платный заказ не оформлен.\n";
+            std::cout << "Завтрак уже включён в стоимость люкса. "
+                << "Платный заказ не оформлен.\n";
+
             return false;
         }
 
@@ -161,22 +168,24 @@ namespace hotel
 
         if (cost > std::numeric_limits<int>::max() - total)
         {
-            std::cout << "Ошибка: слишком большая общая стоимость услуг.\n";
+            std::cout << "Ошибка: слишком большая "
+                << "общая стоимость услуг.\n";
+
             return false;
         }
 
-        m_orders.reserve(m_orders.size() + 1);
+        std::unique_ptr<ServiceOrder> order =
+            Service::CreateOrder(service, quantity);
 
-        ServiceOrder* order = service.CreateOrder(quantity);
-
-        if (order == nullptr)
+        if (!order)
         {
             return false;
         }
 
-        m_orders.push_back(order);
+        m_orders.push_back(std::move(order));
 
-        std::cout << "Услуга добавлена к бронированию N " << m_id << '\n';
+        std::cout << "Услуга добавлена к бронированию N "
+            << m_id << '\n';
 
         return true;
     }

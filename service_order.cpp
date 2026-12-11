@@ -1,18 +1,28 @@
 #include "service_order.hpp"
-#include "service.hpp"
 
 #include <iostream>
 #include <limits>
+#include <stdexcept>
 
 namespace hotel
 {
 
-    ServiceOrder::ServiceOrder(const Service& service, int quantity)
-        : m_service{ &service }
+    ServiceOrder::ServiceOrder(
+        std::shared_ptr<const Service> service, int quantity)
+        : m_service{ service }
+        , m_serviceName{}
         , m_quantity{ 1 }
-        , m_unitPrice{ service.GetPrice() }
+        , m_unitPrice{ 0 }
     {
-        if (service.CalculateCost(quantity) >= 0)
+        if (!service)
+        {
+            throw std::invalid_argument("Не передана услуга для заказа.");
+        }
+
+        m_serviceName = service->GetName();
+        m_unitPrice = service->GetPrice();
+
+        if (service->CalculateCost(quantity) >= 0)
         {
             m_quantity = quantity;
         }
@@ -21,21 +31,21 @@ namespace hotel
             std::cout << "В заказе установлено количество 1.\n";
         }
 
-        std::cout << "Создан заказ услуги: "
-            << m_service->GetName() << '\n';
+        std::cout << "Создан заказ услуги: " << m_serviceName << '\n';
     }
 
     ServiceOrder::~ServiceOrder()
     {
-        std::cout << "Уничтожен заказ услуги: "
-            << m_service->GetName() << '\n';
+        std::cout << "Уничтожен заказ услуги: " << m_serviceName << '\n';
     }
 
     bool ServiceOrder::AddQuantity(int quantity)
     {
         if (quantity <= 0)
         {
-            std::cout << "Ошибка: добавляемое количество должно быть положительным.\n";
+            std::cout << "Ошибка: добавляемое количество должно "
+                << "быть положительным.\n";
+
             return false;
         }
 
@@ -66,9 +76,19 @@ namespace hotel
 
     void ServiceOrder::PrintInfo() const
     {
-        std::cout << "Заказ: " << m_service->GetName()
+        std::shared_ptr<const Service> service = m_service.lock();
+
+        if (!service)
+        {
+            std::cout << "Заказ: " << m_serviceName
+                << ". Исходная услуга больше недоступна.\n";
+
+            return;
+        }
+
+        std::cout << "Заказ: " << service->GetName()
             << ", количество: " << m_quantity
-            << ", единица учёта: " << m_service->GetUnit()
+            << ", единица учёта: " << service->GetUnit()
             << ", цена единицы: " << m_unitPrice
             << " руб., стоимость: " << CalculateCost()
             << " руб.\n";

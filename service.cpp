@@ -20,6 +20,7 @@ namespace hotel
         {
             std::cout << "Ошибка: цена не может быть отрицательной. "
                 << "Установлена цена 0.\n";
+
             m_price = 0;
         }
 
@@ -48,12 +49,29 @@ namespace hotel
         return m_price * quantity;
     }
 
-    const std::string& Service::GetName() const
+    std::unique_ptr<ServiceOrder> Service::CreateOrder(
+        std::shared_ptr<const Service> service, int quantity)
+    {
+        if (!service)
+        {
+            std::cout << "Ошибка: услуга не передана.\n";
+            return nullptr;
+        }
+
+        if (service->CalculateCost(quantity) < 0)
+        {
+            return nullptr;
+        }
+
+        return std::make_unique<ServiceOrder>(service, quantity);
+    }
+
+    std::string Service::GetName() const
     {
         return m_name;
     }
 
-    const std::string& Service::GetUnit() const
+    std::string Service::GetUnit() const
     {
         return m_unit;
     }
@@ -63,26 +81,16 @@ namespace hotel
         return m_price;
     }
 
+    ServiceType Service::GetType() const
+    {
+        return m_type;
+    }
+
     void Service::PrintInfo() const
     {
         std::cout << "Услуга: " << m_name
             << ", единица учёта: " << m_unit
             << ", цена: " << m_price << " руб.\n";
-    }
-
-    ServiceOrder* Service::CreateOrder(int quantity) const
-    {
-        if (CalculateCost(quantity) < 0)
-        {
-            return nullptr;
-        }
-
-        return new ServiceOrder(*this, quantity);
-    }
-
-    ServiceType Service::GetType() const
-    {
-        return m_type;
     }
 
 } // namespace hotel
