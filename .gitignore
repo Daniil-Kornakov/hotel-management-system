@@ -75,3 +75,7 @@ Debug/
 Release/
 x64/
 x86/
+
+# Результаты сборки .NET
+bin/
+obj/

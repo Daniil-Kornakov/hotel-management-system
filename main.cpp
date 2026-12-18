@@ -1,7 +1,11 @@
 #include "booking.hpp"
-#include "service.hpp"
+#include "regular_service.hpp"
+#include "breakfast_service.hpp"
 
 #include <iostream>
+#include <memory>
+#include <string>
+#include <utility>
 #include <windows.h>
 
 int main()
@@ -9,16 +13,13 @@ int main()
     SetConsoleOutputCP(CP_UTF8);
     SetConsoleCP(CP_UTF8);
 
-    std::cout << "Лабораторная работа N 2\n";
+    std::cout << "Лабораторная работа N 4. Часть 1\n";
     std::cout << "Система управления гостиницей\n";
 
-    hotel::Service parking(
-        "Парковка", "сутки", 300,
-        hotel::ServiceType::eParking);
+    auto parking = std::make_shared<hotel::RegularService>(
+        "Парковка", "сутки", 300);
 
-    hotel::Service breakfast(
-        "Завтрак", "порция", 500,
-        hotel::ServiceType::eBreakfast);
+    auto breakfast = std::make_shared<hotel::BreakfastService>(500);
 
     std::cout << "\nОсновной сценарий:\n";
 
@@ -29,91 +30,131 @@ int main()
 
         booking.StartStay();
         booking.AddService(parking, 3);
-
-        // Проверки правил: оба действия будут отклонены.
         booking.AddService(parking, 0);
         booking.AddService(breakfast, 1);
 
+        parking->SetPrice(400);
+        std::cout << "Новая цена парковки: "
+            << parking->GetPrice() << " руб.\n";
+
+        booking.FinishStay();
+        booking.PrintInfo();
+
+        booking.AddService(parking, 1);
+    }
+
+    std::cout << "\nБронирование стандартного номера:\n";
+
+    {
+        hotel::Booking booking(2, false);
+
+        booking.StartStay();
+        booking.AddService(breakfast, 1);
         booking.FinishStay();
         booking.PrintInfo();
     }
 
-    std::cout << "\nБронирование и его заказ уничтожены."
-        << "\nУслуга продолжает существовать:\n";
+    std::cout << "\nПолиморфизм и виртуальный деструктор:\n";
 
-    parking.PrintInfo();
-
-    std::cout << "\nРабота по ссылке:\n";
-
-    hotel::Service& serviceRef = parking;
-    serviceRef.PrintInfo();
-
-    std::cout << "\nРабота по указателю:\n";
-
-    const hotel::Service* servicePtr = &parking;
-    servicePtr->PrintInfo();
-
-    std::cout << "\nДинамический объект:\n";
-
-    hotel::Service* laundry = new hotel::Service(
-        "Стирка", "вещь", 200,
-        hotel::ServiceType::eLaundry);
-
-    laundry->PrintInfo();
-
-    delete laundry;
-    laundry = nullptr;
-
-    std::cout << "\nДинамический массив объектов:\n";
-
-    hotel::Service* services = new hotel::Service[2]
     {
-        hotel::Service(
-            "Парковка", "сутки", 300,
-            hotel::ServiceType::eParking),
+        std::unique_ptr<hotel::BaseService> services[] =
+        {
+            std::make_unique<hotel::RegularService>(
+                "Стирка", "вещь", 200),
 
-        hotel::Service(
-            "Стирка", "вещь", 200,
-            hotel::ServiceType::eLaundry)
-    };
+            std::make_unique<hotel::BreakfastService>(500)
+        };
 
-    for (int i = 0; i < 2; ++i)
-    {
-        services[i].PrintInfo();
+        for (const auto& service : services)
+        {
+            service->PrintInfo();
+        }
+
+        std::cout << "Уничтожение объектов через базовый тип:\n";
     }
 
-    delete[] services;
-    services = nullptr;
+    std::cout << "\nПоверхностное копирование:\n";
 
-    std::cout << "\nМассив динамических объектов:\n";
+    hotel::RegularService original("Парковка", "сутки", 300);
+    hotel::RegularService shallowCopy(original, true);
 
-    hotel::Service** servicePointers =
-        new hotel::Service * [2] {};
+    shallowCopy.SetPrice(400);
 
-    servicePointers[0] = new hotel::Service(
-        "Парковка", "сутки", 300,
-        hotel::ServiceType::eParking);
+    std::cout << "Оригинал: " << original.GetPrice() << '\n';
+    std::cout << "Копия: " << shallowCopy.GetPrice() << '\n';
 
-    servicePointers[1] = new hotel::Service(
-        "Стирка", "вещь", 200,
-        hotel::ServiceType::eLaundry);
+    std::cout << "\nГлубокое копирование:\n";
 
-    for (int i = 0; i < 2; ++i)
+    hotel::RegularService deepCopy(original);
+
+    deepCopy.SetPrice(500);
+
+    std::cout << "Оригинал: " << original.GetPrice() << '\n';
+    std::cout << "Копия: " << deepCopy.GetPrice() << '\n';
+
+    std::cout << "\nКлонирование:\n";
+
+    std::unique_ptr<hotel::BaseService> clone = original.Clone();
+
+    clone->SetPrice(600);
+
+    std::cout << "Оригинал: " << original.GetPrice() << '\n';
+    std::cout << "Клон: " << clone->GetPrice() << '\n';
+
+    std::cout << "\nКонструктор по умолчанию и присваивание:\n";
+
+    hotel::RegularService assigned;
+
+    (assigned = original).SetPrice(700);
+
+    std::cout << "Оригинал: " << original.GetPrice() << '\n';
+    std::cout << "Присвоенный объект: " << assigned.GetPrice() << '\n';
+
+    std::cout << "\nСамоприсваивание:\n";
+
+    assigned = assigned;
+    assigned.PrintInfo();
+
+    std::cout << "\nПеремещение:\n";
+
+    hotel::RegularService moved(std::move(assigned));
+
+    moved.PrintInfo();
+
+    std::cout << "\nПеремещающее присваивание:\n";
+
+    assigned = std::move(moved);
+
+    assigned.PrintInfo();
+
+    std::cout << "\nРабота со строками:\n";
+
+    std::string name = parking->GetName();
+    std::string unit = parking->GetUnit();
+
+    std::string description = name + " (" + unit + ")";
+
+    std::cout << "Конкатенация: " << description << '\n';
+
+    auto position = description.find(unit);
+
+    if (position != std::string::npos)
     {
-        servicePointers[i]->PrintInfo();
+        std::cout << "Позиция подстроки: " << position << '\n';
+
+        std::cout << "Подстрока: "
+            << description.substr(position, unit.size()) << '\n';
     }
 
-    for (int i = 0; i < 2; ++i)
-    {
-        delete servicePointers[i];
-        servicePointers[i] = nullptr;
-    }
+    std::cout << "Совпадение названия: "
+        << (name == "Парковка" ? "да" : "нет") << '\n';
 
-    delete[] servicePointers;
-    servicePointers = nullptr;
+    std::cout << "\nСтатический счётчик:\n";
 
-    std::cout << "\nКонец демонстрации."
-        << "\nУничтожаются оставшиеся локальные услуги:\n";
+    std::cout << "Всего создано объектов услуг: "
+        << hotel::BaseService::GetCreatedCount() << '\n';
+
+    std::cout << "\nКонец демонстрации.\n";
 
     return 0;
 }

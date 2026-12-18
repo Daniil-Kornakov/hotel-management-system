@@ -27,6 +27,12 @@
     <ClCompile Include="booking.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="regular_service.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="breakfast_service.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="service.hpp">
@@ -36,6 +42,12 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="booking.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="regular_service.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="breakfast_service.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
   </ItemGroup>
