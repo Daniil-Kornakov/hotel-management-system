@@ -1,10 +1,11 @@
 #include "booking.hpp"
-#include "service.hpp"
+#include "regular_service.hpp"
+#include "breakfast_service.hpp"
 
 #include <iostream>
 #include <memory>
+#include <string>
 #include <utility>
-#include <vector>
 #include <windows.h>
 
 int main()
@@ -12,16 +13,13 @@ int main()
     SetConsoleOutputCP(CP_UTF8);
     SetConsoleCP(CP_UTF8);
 
-    std::cout << "Лабораторная работа N 3. Часть 2\n";
+    std::cout << "Лабораторная работа N 4. Часть 1\n";
     std::cout << "Система управления гостиницей\n";
 
-    auto parking = std::make_shared<hotel::Service>(
-        "Парковка", "сутки", 300,
-        hotel::ServiceType::eParking);
+    auto parking = std::make_shared<hotel::RegularService>(
+        "Парковка", "сутки", 300);
 
-    auto breakfast = std::make_shared<hotel::Service>(
-        "Завтрак", "порция", 500,
-        hotel::ServiceType::eBreakfast);
+    auto breakfast = std::make_shared<hotel::BreakfastService>(500);
 
     std::cout << "\nОсновной сценарий:\n";
 
@@ -35,145 +33,128 @@ int main()
         booking.AddService(parking, 0);
         booking.AddService(breakfast, 1);
 
+        parking->SetPrice(400);
+        std::cout << "Новая цена парковки: "
+            << parking->GetPrice() << " руб.\n";
+
+        booking.FinishStay();
+        booking.PrintInfo();
+
+        booking.AddService(parking, 1);
+    }
+
+    std::cout << "\nБронирование стандартного номера:\n";
+
+    {
+        hotel::Booking booking(2, false);
+
+        booking.StartStay();
+        booking.AddService(breakfast, 1);
         booking.FinishStay();
         booking.PrintInfo();
     }
 
-    std::cout << "\nБронирование и его заказ уничтожены."
-        << "\nУслуга продолжает существовать:\n";
-
-    parking->PrintInfo();
-
-    std::cout << "\nЕдиноличное владение: unique_ptr\n";
+    std::cout << "\nПолиморфизм и виртуальный деструктор:\n";
 
     {
-        auto laundry = std::make_unique<hotel::Service>(
-            "Стирка", "вещь", 200,
-            hotel::ServiceType::eLaundry);
-
-        laundry->PrintInfo();
-
-        auto owner = std::move(laundry);
-
-        std::cout << "Исходный указатель пуст: "
-            << (laundry ? "нет" : "да") << '\n';
-
-        std::cout << "Новый владелец использует услугу:\n";
-        owner->PrintInfo();
-
-        std::cout << "Выходим из блока unique_ptr.\n";
-    }
-
-    std::cout << "\nСовместное владение: shared_ptr\n";
-
-    std::weak_ptr<const hotel::Service> observer;
-    std::unique_ptr<hotel::ServiceOrder> observedOrder;
-
-    {
-        auto service = std::make_shared<hotel::Service>(
-            "Стирка", "вещь", 200,
-            hotel::ServiceType::eLaundry);
-
-        observer = service;
-        observedOrder = hotel::Service::CreateOrder(service, 2);
-
-        std::cout << "Владельцев после создания: "
-            << service.use_count() << '\n';
-
+        std::unique_ptr<hotel::BaseService> services[] =
         {
-            auto secondOwner = service;
+            std::make_unique<hotel::RegularService>(
+                "Стирка", "вещь", 200),
 
-            std::cout << "Владельцев после копирования: "
-                << service.use_count() << '\n';
+            std::make_unique<hotel::BreakfastService>(500)
+        };
 
-            secondOwner->PrintInfo();
+        for (const auto& service : services)
+        {
+            service->PrintInfo();
         }
 
-        std::cout << "Владельцев после уничтожения копии: "
-            << service.use_count() << '\n';
-
-        std::cout << "\nПроверка weak_ptr при живой услуге:\n";
-
-        if (auto locked = observer.lock())
-        {
-            std::cout << "Услуга доступна:\n";
-            locked->PrintInfo();
-        }
-        else
-        {
-            std::cout << "Услуга недоступна.\n";
-        }
-
-        std::cout << "Выходим из блока последнего владельца.\n";
+        std::cout << "Уничтожение объектов через базовый тип:\n";
     }
 
-    std::cout << "\nПроверка weak_ptr после уничтожения услуги:\n";
+    std::cout << "\nПоверхностное копирование:\n";
 
-    if (auto locked = observer.lock())
+    hotel::RegularService original("Парковка", "сутки", 300);
+    hotel::RegularService shallowCopy(original, true);
+
+    shallowCopy.SetPrice(400);
+
+    std::cout << "Оригинал: " << original.GetPrice() << '\n';
+    std::cout << "Копия: " << shallowCopy.GetPrice() << '\n';
+
+    std::cout << "\nГлубокое копирование:\n";
+
+    hotel::RegularService deepCopy(original);
+
+    deepCopy.SetPrice(500);
+
+    std::cout << "Оригинал: " << original.GetPrice() << '\n';
+    std::cout << "Копия: " << deepCopy.GetPrice() << '\n';
+
+    std::cout << "\nКлонирование:\n";
+
+    std::unique_ptr<hotel::BaseService> clone = original.Clone();
+
+    clone->SetPrice(600);
+
+    std::cout << "Оригинал: " << original.GetPrice() << '\n';
+    std::cout << "Клон: " << clone->GetPrice() << '\n';
+
+    std::cout << "\nКонструктор по умолчанию и присваивание:\n";
+
+    hotel::RegularService assigned;
+
+    (assigned = original).SetPrice(700);
+
+    std::cout << "Оригинал: " << original.GetPrice() << '\n';
+    std::cout << "Присвоенный объект: " << assigned.GetPrice() << '\n';
+
+    std::cout << "\nСамоприсваивание:\n";
+
+    assigned = assigned;
+    assigned.PrintInfo();
+
+    std::cout << "\nПеремещение:\n";
+
+    hotel::RegularService moved(std::move(assigned));
+
+    moved.PrintInfo();
+
+    std::cout << "\nПеремещающее присваивание:\n";
+
+    assigned = std::move(moved);
+
+    assigned.PrintInfo();
+
+    std::cout << "\nРабота со строками:\n";
+
+    std::string name = parking->GetName();
+    std::string unit = parking->GetUnit();
+
+    std::string description = name + " (" + unit + ")";
+
+    std::cout << "Конкатенация: " << description << '\n';
+
+    auto position = description.find(unit);
+
+    if (position != std::string::npos)
     {
-        locked->PrintInfo();
-    }
-    else
-    {
-        std::cout << "lock() вернул пустой указатель.\n";
-    }
+        std::cout << "Позиция подстроки: " << position << '\n';
 
-    if (observedOrder)
-    {
-        observedOrder->PrintInfo();
+        std::cout << "Подстрока: "
+            << description.substr(position, unit.size()) << '\n';
     }
 
-    std::cout << "Освобождаем оставшийся заказ.\n";
-    observedOrder.reset();
+    std::cout << "Совпадение названия: "
+        << (name == "Парковка" ? "да" : "нет") << '\n';
 
-    std::cout << "\nДинамический массив объектов: vector\n";
+    std::cout << "\nСтатический счётчик:\n";
 
-    {
-        auto services =
-            std::make_unique<std::vector<hotel::Service>>();
+    std::cout << "Всего создано объектов услуг: "
+        << hotel::BaseService::GetCreatedCount() << '\n';
 
-        services->reserve(2);
-
-        services->emplace_back(
-            "Парковка", "сутки", 300,
-            hotel::ServiceType::eParking);
-
-        services->emplace_back(
-            "Стирка", "вещь", 200,
-            hotel::ServiceType::eLaundry);
-
-        for (std::size_t i = 0; i < services->size(); ++i)
-        {
-            (*services)[i].PrintInfo();
-        }
-
-        std::cout << "Выходим из блока массива объектов.\n";
-    }
-
-    std::cout << "\nМассив динамических объектов:\n";
-
-    {
-        auto servicePointers =
-            std::make_unique<std::unique_ptr<hotel::Service>[]>(2);
-
-        servicePointers[0] = std::make_unique<hotel::Service>(
-            "Парковка", "сутки", 300,
-            hotel::ServiceType::eParking);
-
-        servicePointers[1] = std::make_unique<hotel::Service>(
-            "Стирка", "вещь", 200,
-            hotel::ServiceType::eLaundry);
-
-        for (int i = 0; i < 2; ++i)
-        {
-            servicePointers[i]->PrintInfo();
-        }
-
-        std::cout << "Выходим из блока массива указателей.\n";
-    }
-
-    std::cout << "\nКонец демонстрации."
-        << "\nОсвобождаются оставшиеся услуги:\n";
+    std::cout << "\nКонец демонстрации.\n";
 
     return 0;
 }

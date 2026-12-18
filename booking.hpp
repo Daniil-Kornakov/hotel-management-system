@@ -37,7 +37,7 @@ namespace hotel
         bool Cancel();
 
         bool AddService(
-            std::shared_ptr<const Service> service, int quantity);
+            std::shared_ptr<const BaseService> service, int quantity);
 
         int CalculateServicesCost() const;
         void PrintInfo() const;

@@ -3,36 +3,89 @@
 
 #include <iostream>
 #include <limits>
+#include <utility>
 
 namespace hotel
 {
 
-    Service::Service(const std::string& name,
-        const std::string& unit,
-        int price,
-        ServiceType type)
+    int BaseService::m_createdCount = 0;
+
+    BaseService::BaseService(const std::string& name,
+        const std::string& unit, int price)
         : m_name{ name }
         , m_unit{ unit }
-        , m_price{ price }
-        , m_type{ type }
+        , m_tariff{ std::make_shared<Tariff>(
+            Tariff{ price < 0 ? 0 : price }) }
     {
-        if (m_price < 0)
+        if (price < 0)
         {
             std::cout << "Ошибка: цена не может быть отрицательной. "
                 << "Установлена цена 0.\n";
-
-            m_price = 0;
         }
 
-        std::cout << "Создана услуга: " << m_name << '\n';
+        ++m_createdCount;
+
+        std::cout << "Создан BaseService: " << m_name << '\n';
     }
 
-    Service::~Service()
+    BaseService::BaseService(const BaseService& other,
+        bool shareTariff)
+        : m_name{ other.m_name }
+        , m_unit{ other.m_unit }
+        , m_tariff{ shareTariff
+            ? other.m_tariff
+            : std::make_shared<Tariff>(Tariff{ other.GetPrice() }) }
     {
-        std::cout << "Уничтожена услуга: " << m_name << '\n';
+        ++m_createdCount;
+
+        std::cout << "Копирование BaseService: "
+            << m_name << '\n';
     }
 
-    int Service::CalculateCost(int quantity) const
+    BaseService::BaseService(BaseService&& other) noexcept
+        : m_name{ std::move(other.m_name) }
+        , m_unit{ std::move(other.m_unit) }
+        , m_tariff{ std::move(other.m_tariff) }
+    {
+        ++m_createdCount;
+
+        std::cout << "Перемещение BaseService: "
+            << m_name << '\n';
+    }
+
+    BaseService& BaseService::operator=(const BaseService& other)
+    {
+        if (this != &other)
+        {
+            m_name = other.m_name;
+            m_unit = other.m_unit;
+
+            m_tariff = std::make_shared<Tariff>(
+                Tariff{ other.GetPrice() });
+        }
+
+        return *this;
+    }
+
+    BaseService& BaseService::operator=(BaseService&& other) noexcept
+    {
+        if (this != &other)
+        {
+            m_name = std::move(other.m_name);
+            m_unit = std::move(other.m_unit);
+            m_tariff = std::move(other.m_tariff);
+        }
+
+        return *this;
+    }
+
+    BaseService::~BaseService()
+    {
+        std::cout << "Уничтожен BaseService: "
+            << m_name << '\n';
+    }
+
+    int BaseService::CalculateCost(int quantity) const
     {
         if (quantity <= 0)
         {
@@ -40,17 +93,17 @@ namespace hotel
             return -1;
         }
 
-        if (m_price > std::numeric_limits<int>::max() / quantity)
+        if (GetPrice() > std::numeric_limits<int>::max() / quantity)
         {
             std::cout << "Ошибка: слишком большая стоимость.\n";
             return -1;
         }
 
-        return m_price * quantity;
+        return GetPrice() * quantity;
     }
 
-    std::unique_ptr<ServiceOrder> Service::CreateOrder(
-        std::shared_ptr<const Service> service, int quantity)
+    std::unique_ptr<ServiceOrder> BaseService::CreateOrder(
+        std::shared_ptr<const BaseService> service, int quantity)
     {
         if (!service)
         {
@@ -66,31 +119,56 @@ namespace hotel
         return std::make_unique<ServiceOrder>(service, quantity);
     }
 
-    std::string Service::GetName() const
+    std::string BaseService::GetName() const
     {
         return m_name;
     }
 
-    std::string Service::GetUnit() const
+    std::string BaseService::GetUnit() const
     {
         return m_unit;
     }
 
-    int Service::GetPrice() const
+    int BaseService::GetPrice() const
     {
-        return m_price;
+        return m_tariff ? m_tariff->price : 0;
     }
 
-    ServiceType Service::GetType() const
+    bool BaseService::SetPrice(int price)
     {
-        return m_type;
+        if (price < 0)
+        {
+            std::cout << "Ошибка: цена не может быть отрицательной.\n";
+            return false;
+        }
+
+        if (!m_tariff)
+        {
+            m_tariff = std::make_shared<Tariff>(Tariff{ price });
+        }
+        else
+        {
+            m_tariff->price = price;
+        }
+
+        return true;
     }
 
-    void Service::PrintInfo() const
+    int BaseService::GetCreatedCount()
     {
-        std::cout << "Услуга: " << m_name
-            << ", единица учёта: " << m_unit
-            << ", цена: " << m_price << " руб.\n";
+        return m_createdCount;
+    }
+
+    std::string BaseService::FormatInfo() const
+    {
+        return "Услуга: " + m_name
+            + ", единица учёта: " + m_unit
+            + ", цена: " + std::to_string(GetPrice()) + " руб.";
+    }
+
+    void BaseService::PrintInfo() const
+    {
+        std::cout << FormatInfo() << '\n';
     }
 
 } // namespace hotel

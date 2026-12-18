@@ -132,7 +132,7 @@ namespace hotel
     }
 
     bool Booking::AddService(
-        std::shared_ptr<const Service> service, int quantity)
+        std::shared_ptr<const BaseService> service, int quantity)
     {
         if (!service)
         {
@@ -155,8 +155,7 @@ namespace hotel
             return false;
         }
 
-        if (m_isluxuryroom &&
-            service->GetType() == ServiceType::eBreakfast)
+        if (service->IncludesInPrice(m_isluxuryroom))
         {
             std::cout << "Завтрак уже включён в стоимость люкса. "
                 << "Платный заказ не оформлен.\n";
@@ -175,7 +174,7 @@ namespace hotel
         }
 
         std::unique_ptr<ServiceOrder> order =
-            Service::CreateOrder(service, quantity);
+            BaseService::CreateOrder(service, quantity);
 
         if (!order)
         {

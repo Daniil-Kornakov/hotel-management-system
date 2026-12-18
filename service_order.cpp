@@ -8,7 +8,7 @@ namespace hotel
 {
 
     ServiceOrder::ServiceOrder(
-        std::shared_ptr<const Service> service, int quantity)
+        std::shared_ptr<const BaseService> service, int quantity)
         : m_service{ service }
         , m_serviceName{}
         , m_quantity{ 1 }
@@ -76,7 +76,7 @@ namespace hotel
 
     void ServiceOrder::PrintInfo() const
     {
-        std::shared_ptr<const Service> service = m_service.lock();
+        std::shared_ptr<const BaseService> service = m_service.lock();
 
         if (!service)
         {
