@@ -2,12 +2,12 @@ namespace HotelManagement
 {
     public class ServiceOrder
     {
-        private readonly Service _service;
+        private readonly BaseService _service;
 
         public int Quantity { get; private set; }
         public int UnitPrice { get; }
 
-        public ServiceOrder(Service service, int quantity)
+        public ServiceOrder(BaseService service, int quantity)
         {
             ArgumentNullException.ThrowIfNull(service);
 

@@ -1,100 +1,128 @@
 ﻿using System.Text;
 using HotelManagement;
+using ServiceList = System.Collections.Generic.List<HotelManagement.BaseService>;
 
 Console.OutputEncoding = Encoding.UTF8;
 
-Console.WriteLine("Лабораторная работа N 3");
+Console.WriteLine("Лабораторная работа N 4. Часть 2");
 Console.WriteLine("Система управления гостиницей");
 
-Service parking = new Service(
-    "Парковка", "сутки", 300,
-    ServiceType.Parking);
-
-Service breakfast = new Service(
-    "Завтрак", "порция", 500,
-    ServiceType.Breakfast);
+RegularService parking = new RegularService("Парковка", "сутки", 300);
+BreakfastService breakfast = new BreakfastService(500);
 
 Console.WriteLine("\nОсновной сценарий:");
 
-Booking booking = new Booking(1, true);
+Booking luxuryBooking = new Booking(1, true);
 
-Console.WriteLine(booking);
+Console.WriteLine(luxuryBooking);
 
-booking.StartStay();
-booking.AddService(parking, 3);
+luxuryBooking.StartStay();
+luxuryBooking.AddService(parking, 3);
+luxuryBooking.AddService(parking, 0);
+luxuryBooking.AddService(breakfast, 1);
 
-// Проверки правил: оба действия будут отклонены.
-booking.AddService(parking, 0);
-booking.AddService(breakfast, 1);
+parking.SetPrice(400);
 
-booking.FinishStay();
+Console.WriteLine($"Новая цена парковки: {parking.Price} руб.");
 
-Console.WriteLine();
-Console.WriteLine(booking);
+luxuryBooking.FinishStay();
+Console.WriteLine(luxuryBooking);
 
-// После завершения проживания новый заказ запрещён.
-booking.AddService(parking, 1);
+luxuryBooking.AddService(parking, 1);
 
-Console.WriteLine("\nАгрегация:");
+Console.WriteLine("\nБронирование стандартного номера:");
 
-MemoryDemo.ShowAggregation(parking);
+Booking standardBooking = new Booking(2, false);
 
-Console.WriteLine(
-    "Метод работы с заказом завершён. Исходная услуга доступна:");
+standardBooking.StartStay();
+standardBooking.AddService(breakfast, 1);
+standardBooking.FinishStay();
 
-Console.WriteLine(parking);
+Console.WriteLine(standardBooking);
 
-Console.WriteLine("\nДве ссылки на один объект:");
+Console.WriteLine("\nПолиморфизм:");
 
-ServiceOrder firstOrder = new ServiceOrder(parking, 2);
-ServiceOrder secondOrder = firstOrder;
-
-Console.WriteLine("До изменения:");
-Console.WriteLine(firstOrder);
-
-secondOrder.AddQuantity(1);
-
-Console.WriteLine("После изменения через вторую переменную:");
-Console.WriteLine(firstOrder);
-
-Console.WriteLine(
-    $"Один и тот же объект: {ReferenceEquals(firstOrder, secondOrder)}");
-
-Console.WriteLine("\nКопирование структуры:");
-
-ServiceQuantity firstQuantity = new ServiceQuantity(2);
-ServiceQuantity secondQuantity = firstQuantity;
-
-secondQuantity.AddQuantity(1);
-
-Console.WriteLine($"Первая структура: {firstQuantity}");
-Console.WriteLine($"Вторая структура: {secondQuantity}");
-
-Console.WriteLine("\nОсвобождение ресурса:");
-
-using (BookingJournal journal = new BookingJournal("booking.log"))
+ServiceList services = new ServiceList
 {
-    journal.Write(booking.ToString());
+    new RegularService("Стирка", "вещь", 200),
+    new BreakfastService(500)
+};
 
-    Console.WriteLine("Бронирование записано в журнал.");
+foreach (BaseService service in services)
+{
+    Console.WriteLine(service);
 }
 
-Console.WriteLine("Вышли из блока using.");
+Console.WriteLine("\nПоверхностное копирование:");
 
-Console.WriteLine("\nРабота сборщика мусора:");
+RegularService original = new RegularService("Парковка", "сутки", 300);
+BaseService shallowCopy = original.ShallowCopy();
 
-WeakReference<Service> weakService =
-    MemoryDemo.CreateTemporaryService();
+shallowCopy.SetPrice(400);
 
-Console.WriteLine("Метод завершён. Осталась только слабая ссылка.");
+Console.WriteLine($"Оригинал: {original.Price}");
+Console.WriteLine($"Копия: {shallowCopy.Price}");
+
+Console.WriteLine("\nГлубокое копирование:");
+
+RegularService deepCopy = new RegularService(original);
+
+Console.WriteLine($"Равны по содержимому: {original.Equals(deepCopy)}");
 
 Console.WriteLine(
-    $"До принудительной сборки объект доступен: " +
-    $"{MemoryDemo.IsServiceAlive(weakService)}");
-
-GC.Collect();
-GC.WaitForPendingFinalizers();
+    $"Хеш-коды совпадают: {original.GetHashCode() == deepCopy.GetHashCode()}");
 
 Console.WriteLine(
-    $"После принудительной сборки объект доступен: " +
-    $"{MemoryDemo.IsServiceAlive(weakService)}");
+    $"Один и тот же объект: {ReferenceEquals(original, deepCopy)}");
+
+deepCopy.SetPrice(500);
+
+Console.WriteLine($"Оригинал: {original.Price}");
+Console.WriteLine($"Копия: {deepCopy.Price}");
+
+Console.WriteLine(
+    $"Равны после изменения цены: {original.Equals(deepCopy)}");
+
+Console.WriteLine("\nКлонирование:");
+
+BaseService clone = original.Clone();
+
+clone.SetPrice(600);
+
+Console.WriteLine($"Оригинал: {original.Price}");
+Console.WriteLine($"Клон: {clone.Price}");
+
+Console.WriteLine("\nКонструктор по умолчанию:");
+
+RegularService defaultService = new RegularService();
+
+Console.WriteLine(defaultService);
+
+Console.WriteLine("\nРабота со строками:");
+
+string name = parking.Name;
+string unit = parking.Unit;
+
+string description = name + " (" + unit + ")";
+
+Console.WriteLine($"Конкатенация: {description}");
+
+int position = description.IndexOf(unit, StringComparison.Ordinal);
+
+if (position >= 0)
+{
+    Console.WriteLine($"Позиция подстроки: {position}");
+
+    Console.WriteLine(
+        $"Подстрока: {description.Substring(position, unit.Length)}");
+}
+
+Console.WriteLine(
+    $"Совпадение названия: {(name == "Парковка" ? "да" : "нет")}");
+
+Console.WriteLine("\nСтатический счётчик:");
+
+Console.WriteLine(
+    $"Всего создано объектов услуг: {BaseService.GetCreatedCount()}");
+
+Console.WriteLine("\nКонец демонстрации.");

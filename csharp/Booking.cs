@@ -96,7 +96,7 @@ namespace HotelManagement
             return total;
         }
 
-        public bool AddService(Service service, int quantity)
+        public bool AddService(BaseService service, int quantity)
         {
             ArgumentNullException.ThrowIfNull(service);
 
@@ -115,7 +115,7 @@ namespace HotelManagement
                 return false;
             }
 
-            if (IsLuxuryRoom && service.Type == ServiceType.Breakfast)
+            if (service.IncludesInPrice(IsLuxuryRoom))
             {
                 Console.WriteLine(
                     "Завтрак уже включён в стоимость люкса. " +
